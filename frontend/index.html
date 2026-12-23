@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IoT-FL Blockchain IDS — Real-Time Smart Device Threat Monitor</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">FL+BC</div>
+      <div>
+        <h1>IoT Blockchain-Secured FL &amp; Threat Monitor</h1>
+        <p class="subtitle">FedProx &bull; IPFS &bull; Ethereum (Ganache) &bull; CICIoT2023 &bull; Physical Smart Device IDS</p>
+      </div>
+    </div>
+    <div class="status-pills">
+      <span id="pill-bc" class="pill pill-off">Blockchain: --</span>
+      <span id="pill-ipfs" class="pill pill-off">IPFS: --</span>
+      <span id="pill-mongo" class="pill pill-off">MongoDB: --</span>
+      <span id="pill-model" class="pill pill-off">IDS Model: --</span>
+      <span id="pill-dataset" class="pill pill-off">Dataset: --</span>
+      <button id="btn-metamask" class="btn btn-outline" onclick="connectMetaMask()">Connect MetaMask</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- KPI Row -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <span class="kpi-label">Global Model Accuracy</span>
+        <strong id="kpi-acc" class="kpi-value">--%</strong>
+        <small id="kpi-f1" class="kpi-sub">F1-Score: --%</small>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Registered Smart Devices</span>
+        <strong id="kpi-devices" class="kpi-value">0</strong>
+        <small id="kpi-contract" class="kpi-sub">Contract: --</small>
+      </div>
+      <div class="kpi-card kpi-danger-card" id="kpi-compromised-card">
+        <span class="kpi-label">Compromised / Infected Devices</span>
+        <strong id="kpi-compromised" class="kpi-value">0</strong>
+        <small class="kpi-sub">Malware / Data-Theft / Poisoning</small>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Real-Time Threat Alerts</span>
+        <strong id="kpi-alerts" class="kpi-value">0</strong>
+        <small id="kpi-rounds" class="kpi-sub">FL Rounds Completed: 0</small>
+      </div>
+    </section>
+
+    <!-- Action Controls -->
+    <section class="panel controls-panel">
+      <div class="control-group">
+        <h3>Federated Learning &amp; CICIoT2023 Dataset</h3>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="runFLRound('none')">Run Honest FL Round</button>
+          <select id="fl-attack-device" class="select-input"></select>
+          <button class="btn btn-warning" onclick="runFLRound('poison')">Simulate Poisoning</button>
+          <button class="btn btn-danger" onclick="runFLRound('tamper')">Simulate Tampering</button>
+        </div>
+        <div class="btn-row" style="margin-top:8px;">
+          <input id="csv-file-input" type="file" accept=".csv" class="select-input" />
+          <button class="btn btn-primary" onclick="uploadCsvDataset()">Upload CSV &amp; Train</button>
+          <button class="btn btn-outline" onclick="reloadDataset()">Reload data/ &amp; Retrain</button>
+        </div>
+        <small id="dataset-hint" class="hint">Upload a CICIoT2023 CSV above or place CSVs in data/ and click "Reload data/ &amp; Retrain".</small>
+      </div>
+
+      <div class="control-group">
+        <h3>Real-Time Smart Device Malware / Threat Detection</h3>
+        <div class="btn-row">
+          <button id="btn-live-toggle" class="btn btn-success" onclick="toggleLiveMonitor()">Start Live Stream</button>
+          <select id="sim-device" class="select-input"></select>
+          <select id="sim-threat-class" class="select-input">
+            <option value="1">Data Exfiltration Malware (Data Theft)</option>
+            <option value="2">Botnet / C2 Malware</option>
+            <option value="3">DDoS Flood</option>
+            <option value="4">Recon / Port Scan</option>
+            <option value="0">Benign Normal Traffic</option>
+          </select>
+          <button class="btn btn-danger" onclick="injectDeviceThreat()">Inject Threat on Device</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Connect Physical Smart Devices Panel -->
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Connect Physical Smart Devices (LAN / Edge Onboarding)</h2>
+        <span id="lan-endpoint-hint" class="hint">Endpoint: http://127.0.0.1:5000/api/ingest</span>
+      </div>
+      <div class="btn-row">
+        <input id="phys-id" class="text-input" type="text" placeholder="Device ID (e.g. pi_camera_01)" />
+        <input id="phys-type" class="text-input" type="text" placeholder="Type (e.g. Physical ESP32 Camera)" />
+        <input id="phys-loc" class="text-input" type="text" placeholder="Location (e.g. Lab Room)" />
+        <input id="phys-ip" class="text-input" type="text" placeholder="Device IP (optional)" />
+        <button class="btn btn-primary" onclick="registerPhysicalDevice()">Register Physical Device</button>
+      </div>
+      <div id="phys-cmd-box" class="code-box hidden"></div>
+    </section>
+
+    <div id="action-banner" class="banner hidden"></div>
+
+    <!-- Smart Device Fleet Health Grid -->
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Smart IoT Device Security Status (Live Compromise Detection)</h2>
+        <span class="hint">Both simulated &amp; physical smart devices exhibiting malware or poisoning are flagged immediately</span>
+      </div>
+      <div id="device-grid" class="device-grid"></div>
+    </section>
+
+    <!-- Charts -->
+    <section class="charts-grid">
+      <div class="panel">
+        <h2>Global IDS Accuracy &amp; F1-Score Across FL Rounds</h2>
+        <div class="chart-wrap">
+          <canvas id="roundChart"></canvas>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Detected Threat &amp; Traffic Breakdown</h2>
+        <div class="chart-wrap">
+          <canvas id="threatChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Intrusion Alerts Table -->
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Real-Time Intrusion &amp; Malware Alerts</h2>
+        <span class="hint">Newest threats detected on smart devices appear at the top</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Time (UTC)</th>
+              <th>Smart Device</th>
+              <th>Detected Threat / Malware</th>
+              <th>Severity</th>
+              <th>Confidence</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody id="alerts-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Blockchain & IPFS Audit Trail -->
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Blockchain &amp; IPFS Model Validation Audit Ledger</h2>
+        <span class="hint">Every local update's CID, SHA-256 verification, and poisoning defense decision</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Round</th>
+              <th>Device</th>
+              <th>IPFS CID</th>
+              <th>Val Acc</th>
+              <th>Cos Sim</th>
+              <th>Verified</th>
+              <th>Decision</th>
+            </tr>
+          </thead>
+          <tbody id="updates-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

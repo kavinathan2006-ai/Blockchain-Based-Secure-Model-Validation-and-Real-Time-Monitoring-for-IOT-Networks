@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mobile IoT Edge Node — FL Blockchain IDS</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --alt: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --success: #10b981;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", system-ui, sans-serif;
+      padding: 16px;
+      max-width: 520px;
+      margin: 0 auto;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .card.compromised {
+      border-color: var(--danger);
+      background: rgba(239, 68, 68, 0.08);
+    }
+    h1 { font-size: 1.12rem; margin-bottom: 4px; }
+    .sub { color: var(--muted); font-size: 0.82rem; margin-bottom: 10px; }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin: 8px 0 4px; }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--alt);
+      color: var(--text);
+      font-size: 0.92rem;
+    }
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #fff;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    .btn-primary { background: var(--primary); }
+    .btn-success { background: var(--success); }
+    .btn-danger { background: var(--danger); }
+    .btn-warning { background: var(--warning); color: #111827; }
+    .status {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(59, 130, 246, 0.14);
+      border: 1px solid var(--primary);
+      font-size: 0.84rem;
+      margin-top: 10px;
+      word-break: break-word;
+    }
+    .risk-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 6px;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+    .risk-bar-bg {
+      height: 8px;
+      background: #0f172a;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .risk-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--success);
+      transition: width 0.3s ease;
+    }
+    .log {
+      max-height: 220px;
+      overflow-y: auto;
+      font-size: 0.78rem;
+      font-family: Consolas, monospace;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      margin-top: 8px;
+    }
+    .log-item { padding: 4px 0; border-bottom: 1px solid #1e293b; }
+  </style>
+</head>
+<body>
+  <div class="card" id="health-card">
+    <h1>Live Security Risk Status</h1>
+    <div class="risk-row">
+      <span id="live-status-text">Status: Not Registered</span>
+      <span id="live-risk-text">Risk: 0/100</span>
+    </div>
+    <div class="risk-bar-bg"><div id="live-risk-bar" class="risk-bar-fill"></div></div>
+    <div class="sub" id="live-threat-text" style="margin-top:6px;margin-bottom:0;">Last Threat: None | Key: Unverified</div>
+  </div>
+
+  <div class="card">
+    <h1>1. Register Device &amp; Public Key on Blockchain</h1>
+    <p class="sub">Stores ECDSA public key &amp; Ethereum identity on ModelRegistry.sol</p>
+
+    <label>Mobile Device ID</label>
+    <input id="dev-id" value="mobile_phone_01" />
+
+    <label>Device Type</label>
+    <input id="dev-type" value="Physical Mobile Smart Device" />
+
+    <label>Location</label>
+    <input id="dev-loc" value="Mobile Wi-Fi" />
+
+    <button class="btn btn-primary" onclick="registerMobile()">Register Mobile on Blockchain</button>
+    <div id="reg-status" class="status">Not registered yet. Tap button above first.</div>
+  </div>
+
+  <div class="card">
+    <h1>2. Train Model → IPFS → Blockchain Verify</h1>
+    <p class="sub">Runs FedProx training, stores weights in IPFS, verifies ECDSA key on-chain:</p>
+
+    <button class="btn btn-success" onclick="runMobileFL('none')">Train Honest FedProx Update (IPFS + BC)</button>
+    <button class="btn btn-warning" onclick="runMobileFL('poison')">Simulate Model Poisoning Attack</button>
+    <button class="btn btn-danger" onclick="runMobileFL('tamper')">Simulate Tampered Weights (SHA-256 Fail)</button>
+  </div>
+
+  <div class="card">
+    <h1>3. Live Malware &amp; Threat Telemetry</h1>
+    <p class="sub">Stream network telemetry to the laptop IDS dashboard:</p>
+
+    <button class="btn btn-success" onclick="sendTraffic('benign')">Send Normal Mobile Traffic</button>
+    <button class="btn btn-warning" id="btn-stream" onclick="toggleAutoStream()">Start Auto-Stream (Every 2s)</button>
+    <button class="btn btn-danger" onclick="sendTraffic('theft')">Simulate Data-Theft Malware</button>
+    <button class="btn btn-danger" onclick="sendTraffic('ddos')">Simulate DDoS Flood Attack</button>
+
+    <div id="log-box" class="log"><div class="log-item">Ready.</div></div>
+  </div>
+
+  <script>
+    let streamTimer = null;
+
+    function addLog(msg) {
+      const box = document.getElementById("log-box");
+      const item = document.createElement("div");
+      item.className = "log-item";
+      item.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      box.prepend(item);
+    }
+
+    async function refreshMyStatus() {
+      const device_id = document.getElementById("dev-id").value.trim();
+      if (!device_id) return;
+      try {
+        const resp = await fetch(`/api/devices/${encodeURIComponent(device_id)}`);
+        if (!resp.ok) return;
+        const { device } = await resp.json();
+        const risk = device.risk_score || 0;
+        const card = document.getElementById("health-card");
+        card.classList.toggle("compromised", device.status === "COMPROMISED");
+        document.getElementById("live-status-text").textContent = `Status: ${device.status}`;
+        document.getElementById("live-risk-text").textContent = `Risk: ${risk}/100`;
+        const bar = document.getElementById("live-risk-bar");
+        bar.style.width = `${risk}%`;
+        bar.style.background = risk >= 50 ? "#ef4444" : risk >= 20 ? "#f59e0b" : "#10b981";
+        document.getElementById("live-threat-text").textContent =
+          `Last Threat: ${device.last_threat || "None"} | Key: ${device.public_key_pem ? "Verified On-Chain" : "Pending"}`;
+      } catch (_) {}
+    }
+
+    async function registerMobile() {
+      const device_id = document.getElementById("dev-id").value.trim();
+      const device_type = document.getElementById("dev-type").value.trim();
+      const location = document.getElementById("dev-loc").value.trim();
+      const resEl = document.getElementById("reg-status");
+      try {
+        const resp = await fetch("/api/devices/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ device_id, device_type, location }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || "Registration failed");
+        resEl.textContent = `Registered ${data.device.device_id} | Eth: ${data.device.eth_address.slice(0, 14)}... | IP: ${data.device.ip_address}`;
+        addLog(`On-chain key registered: ${data.device.eth_address.slice(0, 14)}...`);
+        await refreshMyStatus();
+      } catch (err) {
+        resEl.textContent = `Error: ${err.message}`;
+      }
+    }
+
+    async function runMobileFL(attack_type) {
+      const device_id = document.getElementById("dev-id").value.trim();
+      addLog(`Starting FL (${attack_type}) -> IPFS -> Blockchain...`);
+      try {
+        const resp = await fetch(`/api/devices/${encodeURIComponent(device_id)}/fl-round`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ attack_type }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || "FL update failed");
+        const u = data.update_result;
+        const s = data.round_summary;
+        addLog(
+          `FL Round ${s.round}: Verified=${u.verified}, Accepted=${u.accepted} (${u.status_reason}) | CID=${u.ipfs_cid.slice(0, 10)}...`
+        );
+        await refreshMyStatus();
+      } catch (err) {
+        addLog(`FL Error: ${err.message}`);
+      }
+    }
+
+    async function sendTraffic(kind) {
+      const device_id = document.getElementById("dev-id").value.trim();
+      let features;
+      if (kind === "theft") {
+        features = { bytes_sent: 750000, bytes_recv: 300, packet_count: 500, duration_sec: 2.0, protocol: 6, psh_flag: 1, ack_flag: 1 };
+      } else if (kind === "ddos") {
+        features = { bytes_sent: 900000, bytes_recv: 50, packet_count: 4500, duration_sec: 0.2, protocol: 17, syn_flag: 1, ack_flag: 0 };
+      } else {
+        features = { bytes_sent: 1200, bytes_recv: 1600, packet_count: 14, duration_sec: 1.5, protocol: 6, ack_flag: 1 };
+      }
+
+      try {
+        const resp = await fetch("/api/ingest", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ device_id, features }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || "Ingest failed");
+        const ev = data.event;
+        addLog(`${ev.threat_type} (${ev.confidence}%, ${ev.severity})`);
+        await refreshMyStatus();
+      } catch (err) {
+        addLog(`Error: ${err.message}`);
+      }
+    }
+
+    function toggleAutoStream() {
+      const btn = document.getElementById("btn-stream");
+      if (streamTimer) {
+        clearInterval(streamTimer);
+        streamTimer = null;
+        btn.textContent = "Start Auto-Stream (Every 2s)";
+        addLog("Auto-stream stopped.");
+      } else {
+        sendTraffic("benign");
+        streamTimer = setInterval(() => sendTraffic("benign"), 2000);
+        btn.textContent = "Stop Auto-Stream";
+        addLog("Auto-stream started.");
+      }
+    }
+
+    refreshMyStatus();
+    setInterval(refreshMyStatus, 2500);
+  </script>
+</body>
+</html>

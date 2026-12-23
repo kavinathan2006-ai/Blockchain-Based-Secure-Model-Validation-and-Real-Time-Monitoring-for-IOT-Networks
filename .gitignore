@@ -1,0 +1,14 @@
+venv/
+.venv/
+.tools/
+__pycache__/
+*.pyc
+*.h5
+*.keras
+*.npz
+data/*.csv
+data/device_keys/
+.device_keys/
+data/models/
+contracts/build/
+.env

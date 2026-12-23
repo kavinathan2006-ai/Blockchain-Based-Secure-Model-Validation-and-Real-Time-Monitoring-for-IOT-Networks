@@ -1,0 +1,12 @@
+tensorflow
+scikit-learn
+pandas
+numpy
+flwr
+web3
+py-solc-x
+cryptography
+requests
+flask
+flask-cors
+pymongo
