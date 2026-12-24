@@ -271,8 +271,11 @@ class RealTimeIDSDetector:
         """
         self._ensure_sample_pool()
         if device_id is None:
-            devices = self.db.get_devices() or DEFAULT_DEVICES
-            device_id = str(self._rng.choice([d["device_id"] for d in devices]))
+            all_devices = self.db.get_devices() or DEFAULT_DEVICES
+            # Never inject random demo/simulated threats onto real physical devices!
+            sim_devices = [d for d in all_devices if not d.get("is_physical")]
+            pool = sim_devices if sim_devices else DEFAULT_DEVICES
+            device_id = str(self._rng.choice([d["device_id"] for d in pool]))
 
         if target_class is None:
             if self._rng.random() < 0.75:
